@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
@@ -122,14 +122,16 @@ app.get('/', (req, res) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Demo Plugin Đọc Tin Tức</title>
+      <title>Demo Plugin Đọc Tin Tức</title>     
     </head>
     <body style="font-family: sans-serif; max-width: 720px; margin: 40px auto; line-height: 1.6; padding: 0 16px;">
       <article>
-        <h1>API & Plugin Đọc Tin Tức Tiếng Việt</h1>
-        <p>Chào mừng bạn! Đây là trang thử nghiệm plugin đọc nội dung tin tức chạy trên Node.js và Render.</p>
-        <p>Bạn có thể nhúng plugin này vào bất kỳ trang web nào chỉ với một thẻ script duy nhất. Hãy nhấn nút "Nghe bài viết" ở góc dưới bên phải màn hình để trải nghiệm giọng đọc mượt mà ngay trên máy tính hoặc điện thoại.</p>
-      </article>
+        <h1>API & Plugin Đọc Tin Tức Tiếng Việt Chào mừng bạn !</h1>   
+        <p> Đây là trang thử nghiệm plugin đọc nội dung tin tức. Bạn có thể nhúng plugin này vào bất kỳ trang web nào chỉ với một thẻ script duy nhất. </p>
+       <p> Hãy nhấn nút <strong>( ▶ Nghe tin )</strong> ở góc dưới bên phải màn hình để trải nghiệm giọng đọc mượt mà ngay trên máy tính hoặc điện thoại.</p>
+        <p>Copyright: Văn Tiến Quảng</p>
+      </article>      
+  </div>
       <script src="/plugin.js" data-selector="article"></script>
     </body>
     </html>
