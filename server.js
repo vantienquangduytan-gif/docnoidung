@@ -221,7 +221,9 @@ app.get('/api/tts', async (req, res) => {
     return res.status(500).json({ error: err.message || 'Lỗi tổng hợp giọng nói' });
   }
 });
-
+app.get('/health', (req, res) => {
+  res.status(200).json({ ok: true, time: new Date().toISOString() });
+});
 app.listen(PORT, () => {
   console.log(`TTS server đang chạy tại http://localhost:${PORT}`);
 });
