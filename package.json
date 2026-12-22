@@ -1,13 +1,13 @@
 {
-  "name": "cotuong-google-tts",
-  "version": "2.0.0",
-  "type": "module",
+  "name": "news-tts-plugin",
+  "version": "1.0.0",
+  "description": "API và Plugin nhúng đọc tin tức tiếng Việt chạy trên Render",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.0"
+    "express": "^4.19.2"
   }
 }

@@ -1,24 +1,20 @@
-# Cờ Tướng Google TTS Server (Chỉ dùng giọng Google tiếng Việt)
+# News TTS Plugin (Node.js + Render)
 
-Phiên bản v2 đã loại bỏ hoàn toàn `speechSynthesis` (giọng đọc trên máy tính). Mọi thông báo `showToast` chỉ lấy âm thanh tiếng Việt từ Google qua server Node.js (mặc định tự dùng Google Translate TTS `tl=vi` miễn phí ngay cả khi không cấu hình API key, và tự động nâng lên Google Cloud TTS nếu có `GOOGLE_TTS_API_KEY`).
+API và Plugin nhúng đọc tin tức tiếng Việt sử dụng giọng đọc Google (server-side proxy) chạy trên Render.
 
-## 1. Cài đặt & chạy
-```bash
-npm install
-npm start
-```
-Server chạy tại `http://localhost:3000` (có sẵn endpoint `/health` để cấu hình cron-job.org / UptimeRobot giữ Render thức).
+## Cấu trúc thư mục
+- `package.json`: Khai báo dependencies (`express`, `cors`) và script khởi động.
+- `server.js`: Backend API xử lý tách đoạn văn bản (`/api/prepare`), proxy stream audio (`/api/tts`), endpoint giữ server thức (`/health`) và trang demo (`/`).
+- `public/plugin.js`: Widget nhúng tự động vào bất kỳ trang web nào.
 
-## 2. Nhúng vào trang cờ tướng online
+## Triển khai trên Render
+1. Đẩy thư mục này lên GitHub repository.
+2. Tạo **New Web Service** trên Render, kết nối repo.
+3. Build Command: `npm install`
+4. Start Command: `npm start`
+
+## Nhúng vào trang web khác
+Thêm thẻ sau trước `</body>`:
 ```html
-<script
-  src="https://<ten-service-cua-ban>.onrender.com/news-tts-embed.js"
-  data-api-base="https://<ten-service-cua-ban>.onrender.com"
-  defer
-></script>
-```
-
-## 3. Gọi thông báo
-```javascript
-showToast("Đỏ đi Pháo 2 bình 5, chiếu tướng!");
+<script src="https://ten-app-cua-ban.onrender.com/plugin.js" data-selector="article"></script>
 ```
