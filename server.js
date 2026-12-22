@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -12,7 +12,7 @@ fs.mkdirSync(CACHE_DIR, { recursive: true });
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 
 // 1. CORS (cho phép localhost, file:// và các domain trong ALLOWED_ORIGINS)
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://tamnhinmoi.net')
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://cotuong-6b5u.onrender.com,https://covua-sa0d.onrender.com')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
