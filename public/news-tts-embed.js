@@ -1,10 +1,9 @@
 (() => {
   const scriptEl = document.currentScript;
   const API_BASE = (scriptEl?.dataset.apiBase || "").replace(/\/+$/, "");
-  const PROVIDER = scriptEl?.dataset.provider || "";
   const VOICE = scriptEl?.dataset.voice || "";
   const RATE = 1;
-  const FETCH_TIMEOUT_MS = 18000;
+  const FETCH_TIMEOUT_MS = 20000;
 
   const audio = new Audio();
   let currentBlobUrl = null;
@@ -35,9 +34,8 @@
     return el;
   };
 
-  const buildTtsUrl = (text, provider = PROVIDER, voice = VOICE) => {
+  const buildTtsUrl = (text, voice = VOICE) => {
     const params = new URLSearchParams({ text });
-    if (provider) params.set("provider", provider);
     if (voice) params.set("voice", voice);
     return `${API_BASE}/api/tts?${params.toString()}`;
   };
@@ -59,6 +57,7 @@
     }
   };
 
+  // CHỈ lấy âm thanh tiếng Việt từ server Google TTS, KHÔNG dùng giọng đọc trên máy tính
   window.showToast = async (message, options = {}) => {
     const text = String(message || "").trim();
     if (!text) return;
@@ -66,7 +65,6 @@
     const {
       duration = 3000,
       speak = true,
-      provider = PROVIDER,
       voice = VOICE,
     } = options;
 
@@ -81,7 +79,7 @@
     if (!speak) return;
 
     try {
-      const res = await fetchWithTimeout(buildTtsUrl(text, provider, voice), FETCH_TIMEOUT_MS);
+      const res = await fetchWithTimeout(buildTtsUrl(text, voice), FETCH_TIMEOUT_MS);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blobUrl = URL.createObjectURL(await res.blob());
 
@@ -93,14 +91,8 @@
       audio.playbackRate = RATE;
       audio.onended = cleanupAudioUrl;
       await audio.play();
-    } catch {
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "vi-VN";
-        utter.rate = RATE;
-        window.speechSynthesis.speak(utter);
-      }
+    } catch (err) {
+      console.warn("[showToast] Không thể phát giọng đọc từ Google TTS server:", err?.message || err);
     }
   };
 })();

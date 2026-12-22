@@ -1,6 +1,6 @@
 {
-  "name": "news-tts",
-  "version": "1.0.0",
+  "name": "cotuong-google-tts",
+  "version": "2.0.0",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -8,7 +8,6 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.0",
-    "google-tts-api": "^2.0.2"
+    "express": "^4.21.0"
   }
 }
