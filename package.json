@@ -1,13 +1,14 @@
 {
-  "name": "news-tts-plugin",
-  "version": "1.0.0",
-  "description": "API và Plugin nhúng đọc tin tức tiếng Việt chạy trên Render",
+  "name": "voice-plugin-webrtc",
+  "version": "3.0.0",
+  "description": "Node.js WebRTC Voice Call Plugin cho 2 người thi đấu (Tối ưu hiển thị Mobile & SVG inline).",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
   }
 }

@@ -1,20 +1,17 @@
-# News TTS Plugin (Node.js + Render)
+# WebRTC Voice Call Plugin v3 (Hỗ trợ tốt Mobile & SVG Inline)
 
-API và Plugin nhúng đọc tin tức tiếng Việt sử dụng giọng đọc Google (server-side proxy) chạy trên Render.
+## Cập nhật mới trong v3
+- Hiển thị sẵn nút Micro ở góc dưới bên phải (trạng thái mờ cho đến khi bấm gọi) để người dùng điện thoại dễ nhận biết.
+- Thay thế hoàn toàn emoji bằng **SVG inline** để hiển thị sắc nét trên mọi thiết bị Android/iOS.
+- Hỗ trợ `env(safe-area-inset-bottom)` / `env(safe-area-inset-right)` để không bị thanh điều hướng điện thoại che khuất.
+- Nâng `z-index` lên `2147483647` để luôn nổi trên bàn cờ.
 
-## Cấu trúc thư mục
-- `package.json`: Khai báo dependencies (`express`, `cors`) và script khởi động.
-- `server.js`: Backend API xử lý tách đoạn văn bản (`/api/prepare`), proxy stream audio (`/api/tts`), endpoint giữ server thức (`/health`) và trang demo (`/`).
-- `public/plugin.js`: Widget nhúng tự động vào bất kỳ trang web nào.
-
-## Triển khai trên Render
-1. Đẩy thư mục này lên GitHub repository.
-2. Tạo **New Web Service** trên Render, kết nối repo.
-3. Build Command: `npm install`
-4. Start Command: `npm start`
-
-## Nhúng vào trang web khác
-Thêm thẻ sau trước `</body>`:
-```html
-<script src="https://ten-app-cua-ban.onrender.com/plugin.js" data-selector="article"></script>
-```
+## Cách cài đặt & chạy
+1. Cài đặt thư viện:
+   ```bash
+   npm install
+   ```
+2. Khởi động server:
+   ```bash
+   npm start
+   ```
