@@ -20,23 +20,52 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Route kiểm tra trạng thái server (hữu ích khi deploy trên Render)
 app.get('/ping', (req, res) => res.send('OK'));
 
+// Lưu danh sách tối đa 2 kỳ thủ được phép dùng mic trong mỗi phòng
+// Cấu trúc: Map<roomId, Set<socketId>>
+const roomPlayers = new Map();
+
+function isAuthorizedPlayer(socket, roomId) {
+    if (!roomId || socket.data.roomId !== roomId) return false;
+    const players = roomPlayers.get(roomId);
+    return !!(players && players.has(socket.id));
+}
+
 function leaveCurrentRoom(socket) {
     const oldRoomId = socket.data.roomId;
-    if (oldRoomId) {
-        socket.leave(oldRoomId);
-        socket.to(oldRoomId).emit('opponent-left');
-        socket.data.roomId = null;
-        console.log(`Socket ${socket.id} đã rời phòng: ${oldRoomId}`);
+    if (!oldRoomId) return;
+
+    socket.leave(oldRoomId);
+    const players = roomPlayers.get(oldRoomId);
+    if (players) {
+        players.delete(socket.id);
+        if (players.size === 0) {
+            roomPlayers.delete(oldRoomId);
+        }
     }
+
+    socket.to(oldRoomId).emit('opponent-left');
+    socket.data.roomId = null;
+    socket.data.role = null;
+    console.log(`Socket ${socket.id} đã rời phòng thoại: ${oldRoomId}`);
 }
 
 io.on('connection', (socket) => {
     console.log('Kết nối mới:', socket.id);
 
-    socket.on('join-room', (roomId) => {
-        if (!roomId) return;
-        const cleanRoomId = String(roomId).trim();
+    socket.on('join-room', (payload) => {
+        // Hỗ trợ cả dạng chuỗi roomId hoặc object { roomId, role }
+        const rawRoomId = typeof payload === 'string' ? payload : payload?.roomId;
+        const role = typeof payload === 'object' ? String(payload?.role || '').toLowerCase() : '';
+
+        if (!rawRoomId) return;
+        const cleanRoomId = String(rawRoomId).trim();
         if (!cleanRoomId) return;
+
+        // Khán giả / người xem tuyệt đối không được tham gia phòng thoại
+        if (role && role !== 'player' && role !== 'red' && role !== 'black' && role !== 'white') {
+            socket.emit('voice-forbidden', { message: 'Chỉ 2 người đấu cờ mới được dùng mic.' });
+            return;
+        }
 
         // Nếu đang ở phòng cũ khác phòng mới thì rời phòng cũ trước
         if (socket.data.roomId && socket.data.roomId !== cleanRoomId) {
@@ -44,26 +73,32 @@ io.on('connection', (socket) => {
         }
 
         // Nếu đã ở đúng phòng này rồi thì bỏ qua để tránh đếm trùng
-        if (socket.data.roomId === cleanRoomId) {
+        if (socket.data.roomId === cleanRoomId && isAuthorizedPlayer(socket, cleanRoomId)) {
             return;
         }
 
-        const room = io.sockets.adapter.rooms.get(cleanRoomId);
-        const numClients = room ? room.size : 0;
+        let players = roomPlayers.get(cleanRoomId);
+        if (!players) {
+            players = new Set();
+            roomPlayers.set(cleanRoomId, players);
+        }
 
-        // Chỉ cho phép tối đa 2 kỳ thủ trong 1 phòng voice
-        if (numClients >= 2) {
-            socket.emit('room-full');
+        // Chỉ cho phép đúng 2 người chơi trong phòng thoại
+        if (players.size >= 2) {
+            socket.emit('room-full', { message: 'Chỉ 2 người đấu cờ mới được sử dụng mic.' });
             return;
         }
 
+        players.add(socket.id);
         socket.join(cleanRoomId);
         socket.data.roomId = cleanRoomId;
-        console.log(`Socket ${socket.id} đã vào phòng: ${cleanRoomId} (${numClients + 1}/2)`);
+        socket.data.role = role || 'player';
 
-        if (numClients === 0) {
+        console.log(`Kỳ thủ ${socket.id} đã vào phòng thoại: ${cleanRoomId} (${players.size}/2)`);
+
+        if (players.size === 1) {
             socket.emit('waiting-opponent');
-        } else if (numClients === 1) {
+        } else if (players.size === 2) {
             socket.emit('ready-to-call');
             socket.to(cleanRoomId).emit('opponent-joined');
         }
@@ -73,22 +108,20 @@ io.on('connection', (socket) => {
         leaveCurrentRoom(socket);
     });
 
+    // Chặn toàn bộ tín hiệu WebRTC nếu người gửi không nằm trong danh sách 2 kỳ thủ của phòng
     socket.on('webrtc-offer', ({ roomId, offer }) => {
-        if (roomId && offer) {
-            socket.to(roomId).emit('webrtc-offer', { offer });
-        }
+        if (!isAuthorizedPlayer(socket, roomId) || !offer) return;
+        socket.to(roomId).emit('webrtc-offer', { offer });
     });
 
     socket.on('webrtc-answer', ({ roomId, answer }) => {
-        if (roomId && answer) {
-            socket.to(roomId).emit('webrtc-answer', { answer });
-        }
+        if (!isAuthorizedPlayer(socket, roomId) || !answer) return;
+        socket.to(roomId).emit('webrtc-answer', { answer });
     });
 
     socket.on('webrtc-ice-candidate', ({ roomId, candidate }) => {
-        if (roomId && candidate) {
-            socket.to(roomId).emit('webrtc-ice-candidate', { candidate });
-        }
+        if (!isAuthorizedPlayer(socket, roomId) || !candidate) return;
+        socket.to(roomId).emit('webrtc-ice-candidate', { candidate });
     });
 
     socket.on('disconnect', () => {
@@ -99,5 +132,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`WebRTC Voice Server đang chạy tại: http://localhost:${PORT}`);
+    console.log(`WebRTC Voice Server v6 đang chạy tại: http://localhost:${PORT}`);
 });

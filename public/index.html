@@ -3,20 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Demo WebRTC Voice Call Plugin v5</title>
+    <title>Demo WebRTC Voice Call Plugin v6</title>
 </head>
 <body>
-    <h1>Trang web demo nhúng WebRTC Voice Call Plugin v5</h1>
-    <p>Plugin hỗ trợ ICE queue, xử lý offer an toàn, <code>leave-room</code> và cấu hình <code>iceServers</code> (STUN/TURN) tùy chọn.</p>
+    <h1>Trang web demo nhúng WebRTC Voice Call Plugin v6</h1>
+    <p>Chỉ <strong>2 người đấu cờ</strong> mới được hiển thị và sử dụng mic. Khán giả/người thứ 3 sẽ bị chặn hoàn toàn cả ở giao diện lẫn server.</p>
     <script src="http://localhost:3000/voice-plugin.js"></script>
     <script>
-        // Ví dụ cấu hình TURN server tùy chọn (nếu 2 máy khác mạng 4G/firewall chặt):
-        // window.VOICE_ICE_SERVERS = [
-        //     { urls: 'stun:stun.l.google.com:19302' },
-        //     { urls: 'turn:your-turn-server:3478', username: 'user', credential: 'password' }
-        // ];
-        // Khi 2 người vào phòng mới:
-        // window.VoicePlugin.setRoom(currentRoomId);
+        // Gọi từ game cờ tướng khi xác định vai trò của người dùng:
+        // - Nếu là kỳ thủ: window.VoicePlugin.setRole('red'); // hoặc 'black' / 'player'
+        // - Nếu là khán giả: window.VoicePlugin.setRole('spectator');
     </script>
 </body>
 </html>

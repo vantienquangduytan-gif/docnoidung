@@ -1,7 +1,7 @@
 {
   "name": "voice-plugin-webrtc",
-  "version": "5.0.0",
-  "description": "Node.js WebRTC Voice Call Plugin cho 2 người thi đấu (ICE queue, xử lý offer an toàn, leave-room, hỗ trợ TURN/iceServers tùy chọn).",
+  "version": "6.0.0",
+  "description": "Node.js WebRTC Voice Call Plugin - Chỉ cho phép đúng 2 người đấu cờ sử dụng mic và nghe nhau.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

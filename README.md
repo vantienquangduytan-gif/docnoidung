@@ -1,18 +1,22 @@
-# WebRTC Voice Call Plugin v5
+# WebRTC Voice Call Plugin v6 (Khóa quyền chỉ 2 người đấu cờ)
 
-## Các cải tiến chính
-- **ICE Queue (`pendingCandidates`):** Lưu tạm ICE candidate khi `remoteDescription` chưa sẵn sàng và tự động thêm lại ngay sau khi `setRemoteDescription` hoàn tất.
-- **Xử lý Offer an toàn:** Không bỏ rơi `webrtc-offer` nếu `localStream` chưa kịp khởi tạo xong.
-- **`leave-room` ổn định:** Rời phòng sạch sẽ ở cả client và server mà không cần `socket.disconnect()` / `socket.connect()`.
-- **Hỗ trợ `iceServers` tùy chọn (STUN/TURN):** Cấu hình qua `window.VOICE_ICE_SERVERS` hoặc thuộc tính `data-turn-url`, `data-turn-username`, `data-turn-credential`.
-- **Chạm để mở khóa âm thanh:** Nếu trình duyệt chặn autoplay, người dùng có thể chạm trực tiếp vào thanh trạng thái để bật tiếng đối thủ.
+## Cơ chế bảo mật mới trong v6
+- **Khóa cứng 2 kỳ thủ trên Server (`roomPlayers`):** Server lưu danh sách `Set` tối đa 2 `socket.id` cho mỗi phòng.
+- **Chặn tín hiệu của người ngoài:** Mọi sự kiện `webrtc-offer`, `webrtc-answer`, `webrtc-ice-candidate` đều bị kiểm tra `isAuthorizedPlayer(socket, roomId)` — người thứ 3 / khán giả không thể gửi hoặc nhận âm thanh.
+- **Ẩn hoàn toàn nút mic với khán giả:** Khi vai trò là `spectator` (hoặc khác `player`/`red`/`black`/`white`), plugin tự ngắt kết nối và ẩn toàn bộ giao diện mic.
+
+## Cách tích hợp với trang cờ tướng
+Khi người chơi vào bàn cờ, gọi:
+```javascript
+window.VoicePlugin.setRoom(roomIdHienTai);
+// Với 2 kỳ thủ:
+window.VoicePlugin.setRole('red');   // hoặc 'black' / 'player'
+// Với khán giả / người xem:
+window.VoicePlugin.setRole('spectator');
+```
 
 ## Cách cài đặt & chạy
-1. Cài đặt thư viện:
-   ```bash
-   npm install
-   ```
-2. Khởi động server:
-   ```bash
-   npm start
-   ```
+```bash
+npm install
+npm start
+```

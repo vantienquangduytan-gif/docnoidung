@@ -15,7 +15,25 @@
         );
     }
 
-    // Đọc cấu hình iceServers (STUN/TURN) tùy chọn từ window hoặc data attribute
+    // Kiểm tra vai trò: chỉ 2 người đấu cờ (player / red / black / white) mới được dùng mic
+    function detectRole() {
+        const attrRole = scriptTag.getAttribute('data-role');
+        if (attrRole) return attrRole.toLowerCase().trim();
+        if (typeof window.IS_SPECTATOR === 'boolean' && window.IS_SPECTATOR) return 'spectator';
+        if (typeof window.PLAYER_ROLE === 'string' && window.PLAYER_ROLE.trim()) {
+            return window.PLAYER_ROLE.toLowerCase().trim();
+        }
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('spectator') === '1' || urlParams.get('role') === 'spectator') {
+            return 'spectator';
+        }
+        return 'player';
+    }
+
+    function isPlayerRole(role) {
+        return role === 'player' || role === 'red' || role === 'black' || role === 'white';
+    }
+
     function getIceServers() {
         if (Array.isArray(window.VOICE_ICE_SERVERS) && window.VOICE_ICE_SERVERS.length > 0) {
             return window.VOICE_ICE_SERVERS;
@@ -40,6 +58,7 @@
     }
 
     let currentRoomId = detectCurrentRoom();
+    let currentRole = detectRole();
 
     const ioScript = document.createElement('script');
     ioScript.src = `${serverUrl}/socket.io/socket.io.js`;
@@ -50,28 +69,9 @@
         const socket = io(serverUrl);
         let localStream = null;
         let peerConnection = null;
-        let pendingCandidates = []; // Hàng đợi ICE candidate khi remoteDescription chưa sẵn sàng
+        let pendingCandidates = [];
         let isMuted = false;
         let isConnected = false;
-
-        // API công khai để trang cờ tướng cập nhật mã phòng khi vào bàn mới
-        window.VoicePlugin = {
-            setRoom: function (newRoomId) {
-                if (!newRoomId) return;
-                const cleanId = String(newRoomId).trim();
-                if (!cleanId || cleanId === currentRoomId) return;
-                currentRoomId = cleanId;
-                setStatus(`Phòng thoại: ${currentRoomId}`);
-                if (isConnected) {
-                    closePeerConnection();
-                    socket.emit('leave-room');
-                    socket.emit('join-room', currentRoomId);
-                }
-            },
-            getRoom: function () {
-                return currentRoomId;
-            }
-        };
 
         const ICON_MIC_ON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
         const ICON_MIC_OFF = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
@@ -95,6 +95,9 @@
                     z-index: 2147483647;
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                     touch-action: manipulation;
+                }
+                .vp-wrap.hidden {
+                    display: none !important;
                 }
                 .vp-status {
                     background: rgba(15, 23, 42, 0.9);
@@ -154,7 +157,7 @@
                     }
                 }
             </style>
-            <div class="vp-wrap">
+            <div class="vp-wrap" id="vp-wrap">
                 <div class="vp-status" id="vp-status">Voice: Sẵn sàng (${currentRoomId})</div>
                 <div class="vp-controls">
                     <button class="vp-btn vp-mute" id="vp-mute" title="Bật/Tắt Micro" disabled>${ICON_MIC_ON}</button>
@@ -165,6 +168,7 @@
         `;
         document.body.appendChild(container);
 
+        const wrapEl = shadow.getElementById('vp-wrap');
         const statusEl = shadow.getElementById('vp-status');
         const callBtn = shadow.getElementById('vp-call');
         const muteBtn = shadow.getElementById('vp-mute');
@@ -174,6 +178,45 @@
             statusEl.textContent = text;
         }
 
+        function updateVisibilityByRole() {
+            if (isPlayerRole(currentRole)) {
+                wrapEl.classList.remove('hidden');
+            } else {
+                // Ẩn hoàn toàn nút mic và ngắt mọi kết nối thoại với khán giả / người ngoài
+                stopVoice();
+                wrapEl.classList.add('hidden');
+            }
+        }
+
+        // API công khai để trang cờ tướng cập nhật mã phòng và vai trò
+        window.VoicePlugin = {
+            setRoom: function (newRoomId) {
+                if (!newRoomId) return;
+                const cleanId = String(newRoomId).trim();
+                if (!cleanId || cleanId === currentRoomId) return;
+                currentRoomId = cleanId;
+                setStatus(`Phòng thoại: ${currentRoomId}`);
+                if (isConnected && isPlayerRole(currentRole)) {
+                    closePeerConnection();
+                    socket.emit('leave-room');
+                    socket.emit('join-room', { roomId: currentRoomId, role: currentRole });
+                }
+            },
+            setRole: function (role) {
+                if (!role) return;
+                currentRole = String(role).toLowerCase().trim();
+                updateVisibilityByRole();
+            },
+            getRoom: function () {
+                return currentRoomId;
+            },
+            getRole: function () {
+                return currentRole;
+            }
+        };
+
+        updateVisibilityByRole();
+
         function tryPlayRemoteAudio() {
             if (!remoteAudio.srcObject) return;
             remoteAudio.play().catch((err) => {
@@ -182,7 +225,6 @@
             });
         }
 
-        // Cho phép người dùng chạm vào thanh trạng thái để mở khóa âm thanh nếu bị chặn autoplay
         statusEl.addEventListener('click', () => {
             if (remoteAudio.srcObject) {
                 remoteAudio.play().then(() => {
@@ -225,6 +267,10 @@
         }
 
         async function startVoice() {
+            if (!isPlayerRole(currentRole)) {
+                setStatus('Chỉ 2 người đấu cờ mới được dùng mic');
+                return;
+            }
             currentRoomId = window.VoicePlugin.getRoom() || detectCurrentRoom();
             try {
                 await ensureLocalStream();
@@ -235,7 +281,7 @@
                 muteBtn.classList.remove('muted');
                 muteBtn.innerHTML = ICON_MIC_ON;
                 setStatus(`Đang vào phòng: ${currentRoomId}...`);
-                socket.emit('join-room', currentRoomId);
+                socket.emit('join-room', { roomId: currentRoomId, role: currentRole });
             } catch (err) {
                 console.error('Lỗi micro:', err);
                 setStatus('Không có quyền Micro (cần HTTPS)');
@@ -256,7 +302,6 @@
             muteBtn.classList.remove('muted');
             muteBtn.innerHTML = ICON_MIC_ON;
             setStatus('Đã tắt Voice');
-            // Dùng leave-room thay vì disconnect()/connect() để giữ kết nối socket ổn định
             socket.emit('leave-room');
         }
 
@@ -315,12 +360,19 @@
 
         socket.on('waiting-opponent', () => setStatus('Chờ đối thủ bật mic...'));
         socket.on('opponent-joined', () => setStatus('Đối thủ đã vào, đang kết nối...'));
-        socket.on('room-full', () => {
-            setStatus('Phòng thoại đã đủ 2 người!');
+
+        socket.on('voice-forbidden', (data) => {
+            setStatus(data?.message || 'Chỉ 2 người đấu cờ mới được dùng mic.');
+            stopVoice();
+        });
+
+        socket.on('room-full', (data) => {
+            setStatus(data?.message || 'Chỉ 2 người đấu cờ mới được dùng mic.');
             stopVoice();
         });
 
         socket.on('ready-to-call', async () => {
+            if (!isPlayerRole(currentRole)) return;
             try {
                 await ensureLocalStream();
                 createPeerConnection();
@@ -332,8 +384,8 @@
             }
         });
 
-        // Xử lý offer an toàn: không bỏ rơi offer dù localStream đang được khởi tạo
         socket.on('webrtc-offer', async ({ offer }) => {
+            if (!isPlayerRole(currentRole) || !isConnected) return;
             try {
                 if (!localStream) {
                     await ensureLocalStream().catch(() => {});
@@ -350,7 +402,7 @@
         });
 
         socket.on('webrtc-answer', async ({ answer }) => {
-            if (!peerConnection) return;
+            if (!peerConnection || !isPlayerRole(currentRole)) return;
             try {
                 await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
                 await flushPendingCandidates();
@@ -359,9 +411,8 @@
             }
         });
 
-        // Hàng đợi ICE candidate nếu remoteDescription chưa sẵn sàng
         socket.on('webrtc-ice-candidate', async ({ candidate }) => {
-            if (!candidate) return;
+            if (!candidate || !isPlayerRole(currentRole)) return;
             if (peerConnection && peerConnection.remoteDescription) {
                 try {
                     await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
