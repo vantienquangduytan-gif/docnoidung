@@ -3,14 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Demo WebRTC Voice Call Plugin</title>
+    <title>Demo WebRTC Voice Call Plugin v5</title>
 </head>
 <body>
-    <h1>Trang web demo nhúng WebRTC Voice Call Plugin (Tự động theo phòng)</h1>
-    <p>Plugin sẽ tự động lấy mã phòng từ <code>?room=...</code> trên URL, hoặc từ hàm <code>window.VoicePlugin.setRoom(roomId)</code> khi 2 người vào bàn thi đấu.</p>
+    <h1>Trang web demo nhúng WebRTC Voice Call Plugin v5</h1>
+    <p>Plugin hỗ trợ ICE queue, xử lý offer an toàn, <code>leave-room</code> và cấu hình <code>iceServers</code> (STUN/TURN) tùy chọn.</p>
     <script src="http://localhost:3000/voice-plugin.js"></script>
     <script>
-        // Ví dụ: khi game cờ tướng của bạn xác định được mã phòng hiện tại:
+        // Ví dụ cấu hình TURN server tùy chọn (nếu 2 máy khác mạng 4G/firewall chặt):
+        // window.VOICE_ICE_SERVERS = [
+        //     { urls: 'stun:stun.l.google.com:19302' },
+        //     { urls: 'turn:your-turn-server:3478', username: 'user', credential: 'password' }
+        // ];
+        // Khi 2 người vào phòng mới:
         // window.VoicePlugin.setRoom(currentRoomId);
     </script>
 </body>

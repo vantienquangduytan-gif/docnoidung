@@ -15,6 +15,30 @@
         );
     }
 
+    // Đọc cấu hình iceServers (STUN/TURN) tùy chọn từ window hoặc data attribute
+    function getIceServers() {
+        if (Array.isArray(window.VOICE_ICE_SERVERS) && window.VOICE_ICE_SERVERS.length > 0) {
+            return window.VOICE_ICE_SERVERS;
+        }
+
+        const servers = [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+        ];
+
+        const turnUrl = scriptTag.getAttribute('data-turn-url');
+        if (turnUrl) {
+            const turnEntry = { urls: turnUrl };
+            const turnUser = scriptTag.getAttribute('data-turn-username');
+            const turnCred = scriptTag.getAttribute('data-turn-credential');
+            if (turnUser) turnEntry.username = turnUser;
+            if (turnCred) turnEntry.credential = turnCred;
+            servers.push(turnEntry);
+        }
+
+        return servers;
+    }
+
     let currentRoomId = detectCurrentRoom();
 
     const ioScript = document.createElement('script');
@@ -26,15 +50,9 @@
         const socket = io(serverUrl);
         let localStream = null;
         let peerConnection = null;
+        let pendingCandidates = []; // Hàng đợi ICE candidate khi remoteDescription chưa sẵn sàng
         let isMuted = false;
         let isConnected = false;
-
-        const rtcConfig = {
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-        };
 
         // API công khai để trang cờ tướng cập nhật mã phòng khi vào bàn mới
         window.VoicePlugin = {
@@ -45,8 +63,9 @@
                 currentRoomId = cleanId;
                 setStatus(`Phòng thoại: ${currentRoomId}`);
                 if (isConnected) {
-                    stopVoice();
-                    startVoice();
+                    closePeerConnection();
+                    socket.emit('leave-room');
+                    socket.emit('join-room', currentRoomId);
                 }
             },
             getRoom: function () {
@@ -87,6 +106,7 @@
                     white-space: normal;
                     text-align: right;
                     box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+                    cursor: pointer;
                 }
                 .vp-controls {
                     display: flex;
@@ -154,16 +174,60 @@
             statusEl.textContent = text;
         }
 
+        function tryPlayRemoteAudio() {
+            if (!remoteAudio.srcObject) return;
+            remoteAudio.play().catch((err) => {
+                console.warn('Trình duyệt chặn autoplay âm thanh:', err);
+                setStatus('Chạm vào đây để bật âm thanh đối thủ');
+            });
+        }
+
+        // Cho phép người dùng chạm vào thanh trạng thái để mở khóa âm thanh nếu bị chặn autoplay
+        statusEl.addEventListener('click', () => {
+            if (remoteAudio.srcObject) {
+                remoteAudio.play().then(() => {
+                    setStatus(isMuted ? 'Bạn đang tắt mic' : 'Đang đàm thoại với đối thủ');
+                }).catch(() => {});
+            }
+        });
+
+        function closePeerConnection() {
+            pendingCandidates = [];
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            remoteAudio.srcObject = null;
+        }
+
+        async function ensureLocalStream() {
+            if (localStream) return localStream;
+            localStream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true
+                }
+            });
+            return localStream;
+        }
+
+        async function flushPendingCandidates() {
+            if (!peerConnection || !peerConnection.remoteDescription) return;
+            while (pendingCandidates.length > 0) {
+                const candidate = pendingCandidates.shift();
+                try {
+                    await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+                } catch (err) {
+                    console.error('Lỗi thêm ICE candidate từ hàng đợi:', err);
+                }
+            }
+        }
+
         async function startVoice() {
             currentRoomId = window.VoicePlugin.getRoom() || detectCurrentRoom();
             try {
-                localStream = await navigator.mediaDevices.getUserMedia({
-                    audio: {
-                        echoCancellation: true,
-                        noiseSuppression: true,
-                        autoGainControl: true
-                    }
-                });
+                await ensureLocalStream();
                 isConnected = true;
                 callBtn.classList.add('active');
                 callBtn.innerHTML = ICON_HANGUP;
@@ -179,15 +243,11 @@
         }
 
         function stopVoice() {
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
+            closePeerConnection();
             if (localStream) {
                 localStream.getTracks().forEach(t => t.stop());
                 localStream = null;
             }
-            remoteAudio.srcObject = null;
             isConnected = false;
             isMuted = false;
             callBtn.classList.remove('active');
@@ -196,13 +256,13 @@
             muteBtn.classList.remove('muted');
             muteBtn.innerHTML = ICON_MIC_ON;
             setStatus('Đã tắt Voice');
-            socket.disconnect();
-            socket.connect();
+            // Dùng leave-room thay vì disconnect()/connect() để giữ kết nối socket ổn định
+            socket.emit('leave-room');
         }
 
         function createPeerConnection() {
-            if (peerConnection) peerConnection.close();
-            peerConnection = new RTCPeerConnection(rtcConfig);
+            closePeerConnection();
+            peerConnection = new RTCPeerConnection({ iceServers: getIceServers() });
 
             if (localStream) {
                 localStream.getTracks().forEach(track => {
@@ -212,8 +272,8 @@
 
             peerConnection.ontrack = (event) => {
                 remoteAudio.srcObject = event.streams[0];
-                remoteAudio.play().catch(() => {});
                 setStatus('Đang đàm thoại với đối thủ');
+                tryPlayRemoteAudio();
             };
 
             peerConnection.onicecandidate = (event) => {
@@ -226,8 +286,12 @@
             };
 
             peerConnection.onconnectionstatechange = () => {
-                if (peerConnection.connectionState === 'disconnected' || peerConnection.connectionState === 'failed') {
-                    setStatus('Mất kết nối thoại...');
+                if (!peerConnection) return;
+                const state = peerConnection.connectionState;
+                if (state === 'connected') {
+                    setStatus(isMuted ? 'Bạn đang tắt mic' : 'Đang đàm thoại với đối thủ');
+                } else if (state === 'disconnected' || state === 'failed') {
+                    setStatus('Mất kết nối thoại (kiểm tra mạng/TURN)...');
                 }
             };
         }
@@ -246,6 +310,7 @@
             muteBtn.classList.toggle('muted', isMuted);
             muteBtn.innerHTML = isMuted ? ICON_MIC_OFF : ICON_MIC_ON;
             setStatus(isMuted ? 'Bạn đang tắt mic' : 'Đang đàm thoại với đối thủ');
+            tryPlayRemoteAudio();
         });
 
         socket.on('waiting-opponent', () => setStatus('Chờ đối thủ bật mic...'));
@@ -256,43 +321,60 @@
         });
 
         socket.on('ready-to-call', async () => {
-            createPeerConnection();
-            const offer = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offer);
-            socket.emit('webrtc-offer', { roomId: currentRoomId, offer });
-        });
-
-        socket.on('webrtc-offer', async ({ offer }) => {
-            if (!localStream) return;
-            createPeerConnection();
-            await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            socket.emit('webrtc-answer', { roomId: currentRoomId, answer });
-        });
-
-        socket.on('webrtc-answer', async ({ answer }) => {
-            if (peerConnection) {
-                await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+            try {
+                await ensureLocalStream();
+                createPeerConnection();
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+                socket.emit('webrtc-offer', { roomId: currentRoomId, offer });
+            } catch (err) {
+                console.error('Lỗi tạo offer:', err);
             }
         });
 
+        // Xử lý offer an toàn: không bỏ rơi offer dù localStream đang được khởi tạo
+        socket.on('webrtc-offer', async ({ offer }) => {
+            try {
+                if (!localStream) {
+                    await ensureLocalStream().catch(() => {});
+                }
+                createPeerConnection();
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+                await flushPendingCandidates();
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+                socket.emit('webrtc-answer', { roomId: currentRoomId, answer });
+            } catch (err) {
+                console.error('Lỗi xử lý offer:', err);
+            }
+        });
+
+        socket.on('webrtc-answer', async ({ answer }) => {
+            if (!peerConnection) return;
+            try {
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+                await flushPendingCandidates();
+            } catch (err) {
+                console.error('Lỗi xử lý answer:', err);
+            }
+        });
+
+        // Hàng đợi ICE candidate nếu remoteDescription chưa sẵn sàng
         socket.on('webrtc-ice-candidate', async ({ candidate }) => {
-            if (peerConnection && candidate) {
+            if (!candidate) return;
+            if (peerConnection && peerConnection.remoteDescription) {
                 try {
                     await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
                 } catch (err) {
                     console.error('Lỗi ICE candidate:', err);
                 }
+            } else {
+                pendingCandidates.push(candidate);
             }
         });
 
         socket.on('opponent-left', () => {
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
-            remoteAudio.srcObject = null;
+            closePeerConnection();
             setStatus('Đối thủ đã tắt mic / rời phòng');
         });
     }
