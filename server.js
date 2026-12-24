@@ -24,6 +24,7 @@ io.on('connection', (socket) => {
     console.log('Kết nối mới:', socket.id);
 
     socket.on('join-room', (roomId) => {
+        if (!roomId) return;
         const room = io.sockets.adapter.rooms.get(roomId);
         const numClients = room ? room.size : 0;
 
@@ -39,13 +40,11 @@ io.on('connection', (socket) => {
         if (numClients === 0) {
             socket.emit('waiting-opponent');
         } else if (numClients === 1) {
-            // Đã đủ 2 người -> báo cho người mới vào tạo kết nối (Offer)
             socket.emit('ready-to-call');
             socket.to(roomId).emit('opponent-joined');
         }
     });
 
-    // Chuyển tiếp tín hiệu WebRTC giữa 2 người
     socket.on('webrtc-offer', ({ roomId, offer }) => {
         socket.to(roomId).emit('webrtc-offer', { offer });
     });

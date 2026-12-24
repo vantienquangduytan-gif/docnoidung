@@ -6,8 +6,12 @@
     <title>Demo WebRTC Voice Call Plugin</title>
 </head>
 <body>
-    <h1>Trang web demo nhúng WebRTC Voice Call Plugin (Mobile Friendly)</h1>
-    <p>Mở trang này ở 2 tab hoặc 2 thiết bị khác nhau, nhấn nút gọi màu xanh ở góc dưới bên phải để bật đàm thoại.</p>
-    <script src="http://localhost:3000/voice-plugin.js" data-room="cotuong-ban-demo"></script>
+    <h1>Trang web demo nhúng WebRTC Voice Call Plugin (Tự động theo phòng)</h1>
+    <p>Plugin sẽ tự động lấy mã phòng từ <code>?room=...</code> trên URL, hoặc từ hàm <code>window.VoicePlugin.setRoom(roomId)</code> khi 2 người vào bàn thi đấu.</p>
+    <script src="http://localhost:3000/voice-plugin.js"></script>
+    <script>
+        // Ví dụ: khi game cờ tướng của bạn xác định được mã phòng hiện tại:
+        // window.VoicePlugin.setRoom(currentRoomId);
+    </script>
 </body>
 </html>

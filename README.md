@@ -1,17 +1,18 @@
-# WebRTC Voice Call Plugin v3 (Hỗ trợ tốt Mobile & SVG Inline)
+# WebRTC Voice Call Plugin v4 (Tự động nhận mã phòng thi đấu)
 
-## Cập nhật mới trong v3
-- Hiển thị sẵn nút Micro ở góc dưới bên phải (trạng thái mờ cho đến khi bấm gọi) để người dùng điện thoại dễ nhận biết.
-- Thay thế hoàn toàn emoji bằng **SVG inline** để hiển thị sắc nét trên mọi thiết bị Android/iOS.
-- Hỗ trợ `env(safe-area-inset-bottom)` / `env(safe-area-inset-right)` để không bị thanh điều hướng điện thoại che khuất.
-- Nâng `z-index` lên `2147483647` để luôn nổi trên bàn cờ.
+## Cách dùng mã phòng động (thay vì `data-room="cotuong-ban-demo"`)
+Nhúng plugin không cần gán cứng `data-room`:
+```html
+<script src="https://voice-api.tenmiencuaban.com/voice-plugin.js"></script>
+```
 
-## Cách cài đặt & chạy
-1. Cài đặt thư viện:
-   ```bash
-   npm install
-   ```
-2. Khởi động server:
-   ```bash
-   npm start
-   ```
+Plugin tự động lấy mã phòng theo thứ tự ưu tiên:
+1. Tham số URL `?room=MA_PHONG` hoặc `?roomId=MA_PHONG`.
+2. Thuộc tính `data-room` (nếu bạn vẫn muốn truyền).
+3. Biến toàn cục `window.CURRENT_ROOM_ID`.
+4. Đường dẫn trang (`window.location.pathname`).
+
+Ngoài ra, khi 2 người vào bàn thi đấu mới (SPA không reload trang), hãy gọi:
+```javascript
+window.VoicePlugin.setRoom(roomIdHienTai);
+```
