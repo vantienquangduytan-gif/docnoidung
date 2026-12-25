@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
@@ -14,12 +14,23 @@ const io = new Server(server, {
         methods: ["GET", "POST"]
     }
 });
-
+app.get('/voice-plugin.js', (req, res, next) => {
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+    next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Route kiểm tra trạng thái server (hữu ích khi deploy trên Render)
 app.get('/ping', (req, res) => res.send('OK'));
-
+app.get('/health', (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.status(200).json({
+        status: 'ok',
+        service: 'voice-mic',
+        uptimeSec: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString(),
+    });
+});
 // Lưu danh sách tối đa 2 kỳ thủ được phép dùng mic trong mỗi phòng
 // Cấu trúc: Map<roomId, Set<socketId>>
 const roomPlayers = new Map();
